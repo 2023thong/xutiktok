@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Thêm tài khoản TikTok</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+      text-align: center;
+      width: 400px;
+    }
+
+    h2,
+    h3 {
+      margin-top: 0;
+    }
+
+    button {
+      padding: 10px 20px;
+      background-color: #ff0050;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    input[type="number"],
+    input[type="text"] {
+      padding: 8px;
+      width: 100%;
+      margin-top: 8px;
+      margin-bottom: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+
+    #qr-box,
+    #info-box,
+    #form-mua {
+      margin-top: 20px;
+      display: none;
+    }
+
+    #tong-tien {
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    #error-message {
+      color: red;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h2>Thêm tài khoản TikTok</h2>
+    <button id="btn-them-qr" onclick="layQRCode()">Thêm bằng mã QR</button>
+
+    <div id="qr-box">
+      <h3>Quét mã QR:</h3>
+      <img id="qr-image" src="" alt="QR Code" width="250">
+      <p id="checking-status">Đang chờ đăng nhập...</p>
+    </div>
+
+    <div id="info-box">
+      <p style="color: green;">🎉 Thêm tài khoản thành công!</p>
+      <label>ID tài khoản: <input type="text" id="account-id" readonly></label>
+    </div>
+
+    <div id="form-mua">
+      <h3>Mua xu:</h3>
+      <label><input type="radio" name="server" value="server_4" checked> Server 1 (300đ/xu)</label><br><br>
+      <label>Số lượng (200 - 100000):
+  <input type="number" id="soLuong" min="200" max="100000" value="200"
+         onblur="tinhTien()" onkeydown="if(event.key==='Enter') tinhTien()">
+</label><br>
+
+<input id="tong-tien" type="number" readonly>
+
+      <button onclick="muaXu()">Mua</button>
+    </div>
+
+    <div id="qr-thanh-toan-box" style="display: none; margin-top: 20px;">
+      <h3>Quét mã để thanh toán:</h3>
+      <img id="qr-thanh-toan-img" src="" width="250" alt="QR chuyển khoản">
+      <p><strong>Lưu ý:</strong> Vui lòng chuyển khoản đúng số tiền và nội dung.</p>
+      <button type="button" onclick="xacNhanChuyenKhoan()">✅ Tôi đã chuyển khoản</button>
+    </div>
+    <div id="thong-tin-don-hang" style="margin-top: 20px; display: none;">
+  <h3>Thông tin đơn hàng:</h3>
+  <p><strong>ID:</strong> <span id="don-id"></span></p>
+  <p><strong>Số xu:</strong> <span id="don-so-xu"></span></p>
+  <p><strong>Server:</strong> <span id="don-server"></span></p>
+  <p><strong>Hình thức:</strong> <span id="don-hinh-thuc"></span></p>
+  <p><strong>Trạng thái:</strong> <span id="don-trang-thai"></span></p>
+  <p><strong>Thời gian:</strong> <span id="don-thoi-gian"></span></p>
+</div>
+
+
+
+    <div id="error-message"></div>
+  </div>
+
+  <script>
+    let tokenQR = "";
+
+    async function layQRCode() {
+      document.getElementById("error-message").textContent = "";
+      try {
+        const res = await fetch('/get_qr_code');
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById("qr-image").src = "data:image/png;base64," + data.qrcode;
+          tokenQR = data.token;
+          document.getElementById("qr-box").style.display = "block";
+          document.getElementById("btn-them-qr").style.display = "none"; // Ẩn nút QR sau khi bấm
+          kiemTraDangNhap();
+        } else {
+          document.getElementById("error-message").textContent = data.msg || "Lỗi không xác định.";
+        }
+      } catch (err) {
+        document.getElementById("error-message").textContent = "Đã xảy ra lỗi khi lấy QR.";
+      }
+    }
+
+    async function kiemTraDangNhap() {
+      const status = document.getElementById("checking-status");
+      const interval = setInterval(async () => {
+        try {
+          const res = await fetch('/check_login?token=' + tokenQR);
+          const data = await res.json();
+          if (data.ok) {
+            clearInterval(interval);
+            status.textContent = "✅ Đăng nhập thành công!";
+            document.getElementById("qr-box").style.display = "none"; // Ẩn QR sau login
+            document.getElementById("info-box").style.display = "block";
+            document.getElementById("form-mua").style.display = "block";
+            document.getElementById("account-id").value = data.account_id;
+          }
+        } catch (err) {
+          console.log("Lỗi khi check login:", err);
+        }
+      }, 3000);
+    }
+
+    function tinhTien() {
+    const soLuong = parseInt(document.getElementById("soLuong").value);
+    const donGia = 300;
+
+    if (!isNaN(soLuong) && soLuong >= 200 && soLuong <= 100000) {
+      const tong = soLuong * donGia;
+      document.getElementById("tong-tien").value = tong;
+    } else {
+      document.getElementById("tong-tien").value = ""; // Xóa nếu không hợp lệ
+    }
+  }
+
+  // Tính tự động khi vừa mở trang hoặc người dùng sửa số lượng
+  document.getElementById("soLuong").addEventListener("input", tinhTien);
+
+  // Gọi lúc đầu để tự động tính sẵn
+  window.onload = tinhTien;
+
+    async function muaXu() {
+      const Tongtien = parseInt(document.getElementById("tong-tien").value);
+      const userId = document.getElementById("account-id").value;
+
+      try {
+        const res = await fetch('/order_coin', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            id: userId,
+            coin_add: Tongtien,
+
+          })
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+          document.getElementById("qr-thanh-toan-img").src = data.qr_code;
+          document.getElementById("qr-thanh-toan-box").style.display = "block";
+        } else {
+          alert("Lỗi: " + data.msg);
+        }
+      } catch (err) {
+        alert("Lỗi gọi API: " + err.message);
+      }
+    }
+
+
+    async function xacNhanChuyenKhoan() {
+      try {
+        
+        const userId = document.getElementById("account-id").value; // Đảm bảo có input user_id
+        const soLuong = parseInt(document.getElementById("soLuong").value);
+        const server = document.querySelector('input[name="server"]:checked').value;
+
+        if (!userId || isNaN(soLuong)) {
+          alert("Thiếu thông tin đơn hàng.");
+          return;
+        }
+        const res = await fetch('/xac_nhan_chuyen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: userId,
+            so_xu: soLuong,
+            server: server,
+            hinh_thuc: 'amex'
+          })
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+          alert("Đã xác nhận đơn hàng. Vui lòng chờ admin xử lý.");
+          await new Promise(resolve => setTimeout(resolve, 5000));
+
+          document.getElementById("qr-thanh-toan-box").style.display = "none";
+          fetch(`/don_hang/${userId}`)
+            .then(res => res.json())
+            .then(resData => {
+              if (resData.success) {
+                const don = resData.data;
+
+                // ✅ Hiển thị dữ liệu lên trang
+                document.getElementById("don-id").innerText = don._id;
+                document.getElementById("don-so-xu").innerText = don.so_xu;
+                document.getElementById("don-server").innerText = don.server;
+                document.getElementById("don-hinh-thuc").innerText = don.hinh_thuc;
+                document.getElementById("don-trang-thai").innerText = don.trang_thai;
+                document.getElementById("don-thoi-gian").innerText = new Date(don.thoi_gian).toLocaleString();
+
+                // ✅ Hiện phần thông tin đơn hàng
+                document.getElementById("thong-tin-don-hang").style.display = "block";
+              } else {
+                alert("Không tìm thấy đơn hàng.");
+              }
+            });
+
+
+
+        } else {
+          alert("Lỗi xác nhận: " + data.msg);
+          document.getElementById("qr-thanh-toan-box").style.display = "none";
+          fetch(`/don_hang/${userId}`)
+            .then(res => res.json())
+            .then(resData => {
+              if (resData.success) {
+                const don = resData.data;
+
+                // ✅ Hiển thị dữ liệu lên trang
+                document.getElementById("don-id").innerText = don.userId;
+                document.getElementById("don-so-xu").innerText = don.so_xu;
+                document.getElementById("don-server").innerText = don.server;
+                document.getElementById("don-hinh-thuc").innerText = don.hinh_thuc;
+                document.getElementById("don-trang-thai").innerText = don.trang_thai;
+                document.getElementById("don-thoi-gian").innerText = new Date(don.thoi_gian).toLocaleString();
+
+                // ✅ Hiện phần thông tin đơn hàng
+                document.getElementById("thong-tin-don-hang").style.display = "block";
+              } else {
+                alert("Không tìm thấy đơn hàng.");
+              }
+            });
+
+        }
+      } catch (err) {
+        alert("Lỗi gửi yêu cầu: " + err.message);
+      }
+    }
+     
+
+
+  </script>
+</body>
+
+</html>
